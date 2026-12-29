@@ -1,0 +1,31 @@
+# stiefel
+
+SGD (momentum) et Adam riemanniens pour des poids PyTorch à colonnes (ou lignes) orthonormées.
+Un pas est borné en angle, validé avant écriture, et refusé sans rien modifier s'il est invalide.
+
+```python
+import torch, stiefel
+
+model = torch.nn.Sequential(torch.nn.Linear(64, 32), torch.nn.ReLU(), torch.nn.Linear(32, 8))
+stiefel.orthogonalize(model)              # change les poids (projection)
+W, rest = stiefel.split_params(model)
+opt_w = stiefel.StiefelOptimizer(W, lr=1e-2, momentum=0.9)
+opt_r = torch.optim.AdamW(rest)
+```
+
+## Gain appris
+`stiefel.orthogonalize(model, gain=True)` ou `StiefelLinear(..., gain=True)` ajoute une échelle par couche.
+Recommandé pour les réseaux à propagation avant ; a nui dans un essai récurrent.
+
+## Limites
+- Sur CPU, à partir de 64 matrices avec k ≤ 32, une série remplace la résolution du système (Cayley).
+- Réels float32/float64, couches `nn.Linear` seulement (ni convolutions, ni RNN, ni complexes).
+- Non testé sur GPU ni en entraînement distribué à grande échelle.
+- Avec DDP, `search_step` doit recevoir une perte identique sur tous les rangs.
+- Plus lent que geoopt et `torch.nn.utils.parametrizations.orthogonal` sur les matrices carrées (CPU).
+
+## Références
+La réduction k×k de la transformée de Cayley est connue (Jiang et Dai, https://arxiv.org/abs/1301.0172).
+
+## Tests
+`pip install -e .[test] && pytest`
